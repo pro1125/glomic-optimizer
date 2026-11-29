@@ -79,14 +79,18 @@ def list_processes(sort: str = "cpu", limit: int = 30):
     with _lock:
         for p in psutil.process_iter(["pid", "name"]):
             pid = p.info["pid"]
-            seen.add(pid)
-            proc = _cache.get(pid)
-            if proc is None or proc.create_time() != p.create_time():
-                proc = _cache[pid] = p
-                proc.cpu_percent(None)
-                cpu_ready = False
-            else:
-                cpu_ready = True
+            try:
+                seen.add(pid)
+                proc = _cache.get(pid)
+                if proc is None or proc.create_time() != p.create_time():
+                    proc = _cache[pid] = p
+                    proc.cpu_percent(None)
+                    cpu_ready = False
+                else:
+                    cpu_ready = True
+            except (psutil.Error, OSError):  # e.g. macOS refuses to report kernel_task; skip what we may not read
+                _cache.pop(pid, None)
+                continue
             try:
                 exe = proc.exe()
             except (psutil.AccessDenied, psutil.ZombieProcess, OSError):

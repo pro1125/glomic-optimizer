@@ -437,3 +437,25 @@ def test_service_order_maps_devices_to_renamed_services_and_overview_works(mac, 
     a = o["adapters"][0]
     assert a["name"] == "Home Wi-Fi" and a["interface_index"] == 1 and a["is_wifi_guess"] is True  # the Wi-Fi page can now offer DNS changes
     assert o["wifi"]["available"] and o["wifi"]["ssid"] == "HomeNet"
+
+
+def test_process_list_skips_processes_the_os_will_not_let_us_read(monkeypatch):
+    """Regression (found by the real macOS build): psutil.AccessDenied for kernel_task must not crash the list."""
+    import psutil
+
+    class Denied:
+        info = {"pid": 0, "name": "kernel_task"}
+        def create_time(self): raise psutil.AccessDenied(0, "kernel_task")
+        def cpu_percent(self, i=None): raise psutil.AccessDenied(0, "kernel_task")
+
+    class Fine:
+        info = {"pid": 4321, "name": "Game"}
+        def create_time(self): return 100.0
+        def cpu_percent(self, i=None): return 0.0
+        def exe(self): return "/Applications/Game.app/Contents/MacOS/Game"
+        def memory_info(self): return type("M", (), {"rss": 1234})()
+
+    monkeypatch.setattr(process_monitor.psutil, "process_iter", lambda attrs=None: [Denied(), Fine()])
+    monkeypatch.setattr(process_monitor, "_cache", {})
+    rows = process_monitor.list_processes("memory", 10)
+    assert [r["pid"] for r in rows] == [4321]
