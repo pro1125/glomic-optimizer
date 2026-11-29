@@ -1,0 +1,25 @@
+# Builds the macOS app on GitHub's free Mac computers, so you do not need a Mac.
+# Run it from the repository's "Actions" tab -> "Build macOS app" -> "Run workflow".
+name: Build macOS app
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14          # Apple Silicon (M-series) Mac
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build (runs the tests first)
+        run: |
+          chmod +x build_mac.sh tools/make_icns.sh
+          ./build_mac.sh
+      - name: Upload the disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlomicOptimizer-mac
+          path: dist/*.dmg
+          if-no-files-found: error

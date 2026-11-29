@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8,<10
+pyinstaller>=6.3,<7
+playwright>=1.45   # optional: only for tests/ui_smoke.py
