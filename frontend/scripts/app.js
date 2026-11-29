@@ -64,6 +64,7 @@
       App.info = info; App.account = info.account || null;
       if (!info.os.supported) { banner.hidden = false; banner.textContent = "Limited mode: " + info.os.reason; }
       App.applySettings(info.settings);
+      window.__glomicBooted = true;  // read by the built-app self-test (GLOMIC_SELFTEST)
     }
     route();
   }

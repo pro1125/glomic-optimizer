@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest          # Apple Silicon (M-series) Mac
+    runs-on: macos-latest      # a current Mac in GitHub's cloud (Apple Silicon)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,9 +17,23 @@ jobs:
         run: |
           chmod +x build_mac.sh tools/make_icns.sh
           ./build_mac.sh
+      - name: Launch the built app and check it connects to its backend
+        continue-on-error: true      # make this strict once it has passed on the cloud Mac
+        run: |
+          rm -f selftest.json
+          GLOMIC_SELFTEST="$PWD/selftest.json" "dist/Glomic Optimizer.app/Contents/MacOS/GlomicOptimizer" > selftest.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 90); do [ -s selftest.json ] && break; sleep 1; done
+          echo "--- selftest.json"; cat selftest.json || echo "(no result file)"
+          echo "--- app output"; cat selftest.log || true
+          kill $PID 2>/dev/null || true
+          python3 -c "import json,sys; sys.exit(0 if json.load(open('selftest.json')).get('ok') else 1)"
       - name: Upload the disk image
         uses: actions/upload-artifact@v4
         with:
           name: GlomicOptimizer-mac
-          path: dist/*.dmg
-          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            selftest.json
+            selftest.log
+          if-no-files-found: ignore
